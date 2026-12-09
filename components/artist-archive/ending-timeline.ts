@@ -20,7 +20,7 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
   const kinetic = one('[data-kinetic]')
   const red = one('[data-red]')
   const overload = one('[data-overload]')
-  const silhouettes = all('[data-silhouette]')
+  const silhouettes = all('[data-silhouette]').map(node => ({ node, core: one('[data-silhouette-core]', node), fragments: one('[data-silhouette-fragments]', node) }))
   const veil = one('[data-overload-veil]')
   const black = one('[data-blackout]')
   const shutdown = one('[data-shutdown]')
@@ -70,6 +70,31 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
   let noiseCue = -1
   let erosionStep = -1
   let audioStep = -1
+  // Real alpha cutouts: an individual image is split into contiguous pixel blocks.
+  // Loss is monotonic; only already-detached fragments jitter, never the camera.
+  const cols = 12, rows = 28
+  const pixelOrder = silhouettes.map((_, i) => Array.from({length: cols * rows}, (_, k) => {
+    const x = k % cols, y = Math.floor(k / cols)
+    const hash = ((Math.imul(Math.floor(x / 3) + 1, 73856093) ^ Math.imul(y + 1, 19349663) ^ Math.imul(i + 1, 83492791)) >>> 0) / 4294967296
+    return {k, score: .64 * hash + .36 * ((y * 7 + i * 5) % rows) / rows}
+  }).sort((a,b) => a.score - b.score).map(v => v.k))
+  function blockMask(cells: Set<number>) {
+    let path = ''
+    for (let y = 0; y < rows; y++) {
+      let x = 0
+      while (x < cols) {
+        if (!cells.has(y * cols + x)) { x++; continue }
+        const start = x
+        while (x < cols && cells.has(y * cols + x)) x++
+        path += `M${start} ${y}h${x-start}v1h-${x-start}z`
+      }
+    }
+    return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${cols} ${rows}" preserveAspectRatio="none"><path fill="white" d="${path}"/></svg>`)}")`
+  }
+  function mask(node: HTMLElement, value: string) {
+    node.style.maskImage = value
+    node.style.webkitMaskImage = value
+  }
   function drawNoise(progress: number, time: number) {
     const p = clamp(progress)
     signalScreen.style.setProperty('--noise-level', String(Math.min(.98, .10 + p * .88)))
@@ -138,30 +163,47 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
       const step = Math.floor(local * 10)
       const refreshMask = step !== erosionStep
       erosionStep = step
-      silhouettes.forEach((node, i) => {
+      silhouettes.forEach(({node, core, fragments}, i) => {
         const reveal = smooth((local - i * .21) / .16)
-        const loss = clamp((local - (6.65 + i * .32)) / 2.15)
-        node.style.opacity = String(reveal * (1 - smooth((loss - .72) / .28)))
+        // Stagger losses, but finish every silhouette before the final signal break.
+        const loss = clamp((local - (5.55 + i * .28)) / 2.85)
+        node.style.opacity = String(reveal * (reduced ? 1 - smooth(loss) : loss >= 1 ? 0 : 1))
+        node.dataset.loss = String(loss)
         if (!refreshMask) return
         if (loss <= 0 || reduced) {
-          node.style.maskImage = 'none'
-          node.style.webkitMaskImage = 'none'
-          node.style.setProperty('--slice-shift', '0px')
+          mask(core, 'none'); fragments.style.opacity = '0'
           return
         }
-        const strips = 24
-        const order = Array.from({length: strips}, (_, k) => k).sort((a,b) => ((a*17+i*7)%strips)-((b*17+i*7)%strips))
-        const missing = new Set(order.slice(0,Math.floor(loss*strips)))
-        const mask = `linear-gradient(to bottom, ${Array.from({length:strips}, (_, k) => `${missing.has(k) ? 'transparent' : '#000'} ${k/strips*100}% ${(k+1)/strips*100}%`).join(',')})`
-        node.style.maskImage = mask
-        node.style.webkitMaskImage = mask
-        node.style.setProperty('--slice-shift', `${Math.round(Math.sin(step*1.7+i*2.9)*Math.min(7,loss*9))}px`)
+        const order = pixelOrder[i], cut = Math.floor(loss * order.length)
+        const intact = new Set(order.slice(cut))
+        const debris = new Set(order.slice(Math.max(0,cut-24),cut))
+        mask(core, blockMask(intact))
+        mask(fragments, blockMask(debris))
+        fragments.style.opacity = String(.94 * (1 - smooth((loss-.83)/.17)))
+        fragments.style.transform = `translate(${Math.round(Math.sin(step*.85+i*2.9)*(8+loss*22))}px, ${Math.round(Math.cos(step*.43+i)*loss*5)}px)`
       })
-      veil.style.opacity = String(.26 * smooth((local - 7) / 4))
-      overload.dataset.broken = String(local >= 8.5)
-      comments.forEach((item) => {
+      veil.style.opacity = String(.72 * smooth((local - 5.3) / 6.4))
+      overload.dataset.broken = String(local >= 7.7)
+      comments.forEach((item, i) => {
         const visible = local >= item.at
         if (visible !== item.visible) { item.visible = visible; item.node.dataset.visible = String(visible) }
+        if (!visible) return
+        const age = local - item.at
+        const raw = i >= 24
+        // The small SNS cards vanish completely before the typographic storm.
+        const cardFade = 1 - smooth((local - 7.7) / .65)
+        const disappearAt = 11.15 + ((i * 13) % 17) / 17 * .68
+        const decay = smooth((local - disappearAt) / .55)
+        const opacity = raw ? (1 - decay) * smooth(age / .13) : cardFade * (1 - .45 * smooth((age - 2.1) / 2.1)) * smooth(age / .16)
+        item.node.style.opacity = String(opacity)
+        if (raw && !reduced && decay > 0) {
+          if (refreshMask) {
+            const bands = 8
+            const stripMask = `linear-gradient(to bottom, ${Array.from({length:bands}, (_, k) => `${((k * 5 + i * 3) % bands) / bands < decay ? 'transparent' : '#000'} ${k/bands*100}% ${(k+1)/bands*100}%`).join(',')})`
+            mask(item.node, stripMask)
+            item.node.style.setProperty('--break-shift', `${Math.round(Math.sin(step*.85+i)*decay*15)}px`)
+          }
+        }
       })
       if (local < 6.7) {
         const cue = comments.filter(c => c.at <= local).length - 1
@@ -174,16 +216,16 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
       audioStep = Math.floor(local*10)
       onErosion?.(soundProgress)
     }
-    show(signalScreen, signal ? 1 : eroding ? smooth((local-6.7)/3.3) * .78 : 0)
+    show(signalScreen, signal ? 1 : eroding ? smooth((local-6.7)/4.3) * .52 : 0)
     signalScreen.dataset.eroding = String(eroding && !signal)
     if (eroding && !signal) {
-      drawNoise(.17 + .53 * smooth((local-6.7)/4.3), local)
+      drawNoise(.10 + .52 * smooth((local-6.7)/4.3), local)
       white.style.opacity = '0'
     }
     if (signal) {
       const p = clamp((time - SIGNAL_START) / (SHUTDOWN_START - SIGNAL_START))
       drawNoise(.70 + .30*p, local)
-      white.style.opacity = String(reduced ? .12 * p : .70 * smooth((p - .65) / .35))
+      white.style.opacity = String(reduced ? .06 * p : .28 * smooth((p - .78) / .22))
       const cue = p < .33 ? 0 : p < .66 ? 1 : 2
       if (cue > noiseCue) { noiseCue = cue; onCue?.('noise') }
     }

@@ -8,9 +8,11 @@ export function EndingFinale() {
     <>
       <section className="overload" data-overload aria-hidden="true">
         <div className="overload-cast" data-overload-cast>
-          {ARTISTS.map((artist) => (
-            <div className="overload-portrait" data-silhouette key={artist.id}>
-              <img src={castAsset(artist.id, 'standing')} alt="" draggable={false} loading="eager" decoding="sync" />
+          {ARTISTS.map((artist, i) => (
+            <div className="overload-portrait" data-silhouette key={artist.id}
+              style={{ '--lift': `${[8, 15, 5, 12, 9, 15, 5, 12][i]}%`, '--figure-height': `${[80, 72, 85, 76, 77, 69, 82, 73][i]}%` } as CSSProperties}>
+              <img data-silhouette-core src={castAsset(artist.id, 'standing')} alt="" draggable={false} loading="eager" decoding="sync" />
+              <img data-silhouette-fragments src={castAsset(artist.id, 'standing')} alt="" draggable={false} loading="eager" decoding="async" />
             </div>
           ))}
         </div>
@@ -18,9 +20,9 @@ export function EndingFinale() {
         <div className="overload-comments">
           {Array.from({ length: 76 }, (_, i) => {
             // Fixed positions: no random movement or jumping camera.
-            const x = i < 8 ? [6, 53, 14, 58, 31, 4, 57, 25][i] : 3 + (i * 37 % 86)
-            const y = i < 8 ? [22, 38, 62, 18, 50, 79, 70, 32][i] : 8 + (i * 29 % 82)
-            const style = { '--x': `${x}%`, '--y': `${y}%`, '--size': `${1 + (i * 7 % 13) / 10}`, '--angle': `${i % 5 === 0 ? -3 : i % 7 === 0 ? 2 : 0}deg` } as CSSProperties
+            const x = i < 8 ? [25, 72, 28, 73, 47, 22, 75, 43][i] : 12 + (i * 37 % 77)
+            const y = i < 8 ? [17, 29, 49, 65, 36, 76, 15, 85][i] : 9 + (i * 29 % 79)
+            const style = { '--x': `${x}%`, '--y': `${y}%`, '--size': `${.85 + (i * 7 % 13) / 12}`, '--angle': `${i % 5 === 0 ? -3 : i % 7 === 0 ? 2 : 0}deg` } as CSSProperties
             return <div key={i} className="overload-comment" data-overload-comment data-raw={i >= 24} style={style}><small data-user /><span data-text /></div>
           })}
         </div>
