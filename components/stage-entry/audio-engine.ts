@@ -55,6 +55,7 @@ export class StageAudio {
   private musicMode: 'off' | 'menu' | 'main' = 'off'
   private musicStartedAt = 0
   private musicFilter: BiquadFilterNode | null = null
+  private erosionNoise: { source: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode } | null = null
 
   constructor() {
     const Ctor = typeof window !== 'undefined' ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext) : undefined
@@ -302,6 +303,7 @@ export class StageAudio {
     this.musicMode = mode
     if (same || !ctx || !this.master || !buffer || buffer.duration <= MAIN_START) return
     const now = ctx.currentTime
+    this.stopErosionNoise()
     this.retireMusic(0.055)
     const source = ctx.createBufferSource()
     source.buffer = buffer
@@ -312,6 +314,7 @@ export class StageAudio {
     const gain = ctx.createGain()
     gain.gain.setValueAtTime(0, now)
     gain.gain.linearRampToValueAtTime(0.95, now + 0.055)
+    this.musicFilter?.frequency.cancelScheduledValues(now)
     this.musicFilter?.frequency.setValueAtTime(20000, now)
     source.connect(gain).connect(this.musicFilter ?? this.master)
     this.loops.set('endingMusic', { source, gain })
@@ -354,7 +357,51 @@ export class StageAudio {
 
   stopEndingMusic(fade = 0.08) {
     this.musicMode = 'off'
+    this.stopErosionNoise()
     this.retireMusic(fade)
+  }
+
+  /** Follow the visual clock: muffle the same song while interference replaces it. */
+  setEndingErosion(progress: number) {
+    const ctx = this.ctx
+    if (!ctx || !this.master || this.disposed || this.musicMode !== 'main') return
+    const p = Math.max(0, Math.min(1, progress))
+    const now = ctx.currentTime
+    this.musicFilter?.frequency.setTargetAtTime(18000 * Math.pow(230 / 18000, p), now, .09)
+    const music = this.loops.get('endingMusic')
+    if (music) {
+      // Shallow packet-loss dropouts only late in the sequence; leave playback clock intact.
+      const dropout = p > .72 && Math.floor(p*130)%5 === 0 ? .50 : 1
+      music.gain.gain.setTargetAtTime(.95 * (1 - .98*Math.pow(p,1.8)) * dropout, now, .05)
+    }
+    if (p <= .12 || !this.noise) return
+    if (!this.erosionNoise) {
+      const source = ctx.createBufferSource()
+      const gain = ctx.createGain()
+      const filter = ctx.createBiquadFilter()
+      source.buffer = this.noise
+      source.loop = true
+      filter.type = 'bandpass'; filter.frequency.value = 1400; filter.Q.value = .55
+      gain.gain.value = 0
+      source.connect(filter).connect(gain).connect(this.effectsBus ?? this.master)
+      this.erosionNoise = {source,gain,filter}
+      source.start()
+    }
+    const {gain,filter} = this.erosionNoise
+    gain.gain.setTargetAtTime(.24 * Math.pow((p-.12)/.88,1.6), now, .08)
+    filter.frequency.setTargetAtTime(850 + 1500*p, now, .12)
+  }
+
+  private stopErosionNoise() {
+    const layer = this.erosionNoise
+    const ctx = this.ctx
+    if (!layer || !ctx) return
+    this.erosionNoise = null
+    const now = ctx.currentTime
+    layer.gain.gain.cancelScheduledValues(now)
+    layer.gain.gain.setTargetAtTime(0,now,.004)
+    layer.source.onended = () => { layer.source.disconnect(); layer.filter.disconnect(); layer.gain.disconnect() }
+    try { layer.source.stop(now+.018) } catch {}
   }
 
   voteClick() {
@@ -406,6 +453,7 @@ export class StageAudio {
   /** Silences every layer without closing the context (used for replay). */
   resetLayers() {
     this.musicMode = 'off'
+    this.stopErosionNoise()
     if (!this.ctx) return
     const now = this.ctx.currentTime
     for (const { source, gain } of this.loops.values()) {
@@ -429,6 +477,7 @@ export class StageAudio {
   dispose(fade = 0.5) {
     if (this.disposed) return
     this.disposed = true
+    this.stopErosionNoise()
     const ctx = this.ctx
     if (!ctx || !this.master) return
     const now = ctx.currentTime
