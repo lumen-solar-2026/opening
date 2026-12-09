@@ -14,13 +14,13 @@ type EndingPhase = 'ranking' | 'overload' | 'signal' | 'shutdown' | 'ended'
 const clamp = (n: number) => Math.max(0, Math.min(1, n))
 const smooth = (n: number) => { const t = clamp(n); return t * t * (3 - 2 * t) }
 
-export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPhase) => void, onDone?: () => void, musicTime?: () => number | null, onCue?: (cue: 'comment' | 'noise') => void) {
+export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPhase) => void, onDone?: () => void, musicTime?: () => number | null, onCue?: (cue: 'comment' | 'noise') => void, onErosion?: (progress: number) => void) {
   const all = (selector: string, scope: ParentNode = root) => Array.from(scope.querySelectorAll<HTMLElement>(selector))
   const one = (selector: string, scope: ParentNode = root) => scope.querySelector<HTMLElement>(selector)!
   const kinetic = one('[data-kinetic]')
   const red = one('[data-red]')
   const overload = one('[data-overload]')
-  const cast = one('[data-overload-cast]')
+  const silhouettes = all('[data-silhouette]')
   const veil = one('[data-overload-veil]')
   const black = one('[data-blackout]')
   const shutdown = one('[data-shutdown]')
@@ -68,9 +68,11 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
   let lastWall = performance.now()
   let commentCue = -1
   let noiseCue = -1
+  let erosionStep = -1
+  let audioStep = -1
   function drawNoise(progress: number, time: number) {
     const p = clamp(progress)
-    signalScreen.style.setProperty('--noise-level', String(Math.min(.96, .24 + p * .88)))
+    signalScreen.style.setProperty('--noise-level', String(Math.min(.98, .10 + p * .88)))
     signalScreen.style.setProperty('--tear', `${Math.round(p * 34)}px`)
     if (!noiseCtx || !noiseImage || reduced) return
     const step = Math.floor(time * 10)
@@ -84,9 +86,9 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
       const dropout = ((band * 13 + step * 3) % 17) < 3 + p * 5
       for (let x = 0; x < 320; x++) {
         const i = (y * 320 + x) * 4
-        const value = dropout ? 4 + rnd() * 18 : 8 + rnd() * (45 + p * 90)
+        const value = dropout ? 2 + rnd() * 12 : 5 + rnd() * (55 + p * 175)
         data[i] = value * 1.05; data[i + 1] = value * .96; data[i + 2] = value * .99
-        data[i + 3] = dropout ? Math.min(255, 75 + p * 175) : Math.min(255, (35 + p * 195) * (.5 + rnd() * .5))
+        data[i + 3] = dropout ? Math.min(255, 55 + p * 200) : Math.min(255, (22 + p * 220) * (.5 + rnd() * .5))
       }
     }
     noiseCtx.putImageData(noiseImage, 0, 0)
@@ -131,8 +133,31 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
     const local = time - OVERLOAD_START
     show(overload, !rank && !ended && !shutting ? 1 : 0)
     if (!rank && !ended && !shutting) {
-      cast.style.filter = `grayscale(${smooth((local - 3) / 5)}) brightness(${1 - .5 * smooth((local - 6) / 4)})`
-      veil.style.opacity = String(.78 * smooth((local - 5) / 5))
+      // Eight independent reveals, then staggered horizontal pixel dropout.
+      // All motion is local to the signal; the camera never moves.
+      const step = Math.floor(local * 10)
+      const refreshMask = step !== erosionStep
+      erosionStep = step
+      silhouettes.forEach((node, i) => {
+        const reveal = smooth((local - i * .21) / .16)
+        const loss = clamp((local - (6.65 + i * .32)) / 2.15)
+        node.style.opacity = String(reveal * (1 - smooth((loss - .72) / .28)))
+        if (!refreshMask) return
+        if (loss <= 0 || reduced) {
+          node.style.maskImage = 'none'
+          node.style.webkitMaskImage = 'none'
+          node.style.setProperty('--slice-shift', '0px')
+          return
+        }
+        const strips = 24
+        const order = Array.from({length: strips}, (_, k) => k).sort((a,b) => ((a*17+i*7)%strips)-((b*17+i*7)%strips))
+        const missing = new Set(order.slice(0,Math.floor(loss*strips)))
+        const mask = `linear-gradient(to bottom, ${Array.from({length:strips}, (_, k) => `${missing.has(k) ? 'transparent' : '#000'} ${k/strips*100}% ${(k+1)/strips*100}%`).join(',')})`
+        node.style.maskImage = mask
+        node.style.webkitMaskImage = mask
+        node.style.setProperty('--slice-shift', `${Math.round(Math.sin(step*1.7+i*2.9)*Math.min(7,loss*9))}px`)
+      })
+      veil.style.opacity = String(.26 * smooth((local - 7) / 4))
       overload.dataset.broken = String(local >= 8.5)
       comments.forEach((item) => {
         const visible = local >= item.at
@@ -143,11 +168,22 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
         if (cue > commentCue && cue >= 0) { commentCue = cue; onCue?.('comment') }
       }
     }
-    show(signalScreen, signal ? 1 : 0)
+    const eroding = !rank && !shutting && !ended && local >= 6.7
+    const soundProgress = clamp((local - 4) / 8.65)
+    if (!rank && !shutting && !ended && Math.floor(local*10) !== audioStep) {
+      audioStep = Math.floor(local*10)
+      onErosion?.(soundProgress)
+    }
+    show(signalScreen, signal ? 1 : eroding ? smooth((local-6.7)/3.3) * .78 : 0)
+    signalScreen.dataset.eroding = String(eroding && !signal)
+    if (eroding && !signal) {
+      drawNoise(.17 + .53 * smooth((local-6.7)/4.3), local)
+      white.style.opacity = '0'
+    }
     if (signal) {
       const p = clamp((time - SIGNAL_START) / (SHUTDOWN_START - SIGNAL_START))
-      drawNoise(p, local)
-      white.style.opacity = String(reduced ? .12 * p : .9 * smooth((p - .58) / .42))
+      drawNoise(.70 + .30*p, local)
+      white.style.opacity = String(reduced ? .12 * p : .70 * smooth((p - .65) / .35))
       const cue = p < .33 ? 0 : p < .66 ? 1 : 2
       if (cue > noiseCue) { noiseCue = cue; onCue?.('noise') }
     }

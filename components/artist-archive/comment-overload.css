@@ -1,13 +1,9 @@
-.overload { position:absolute; inset:0; z-index:8; overflow:hidden; background:#110e16; visibility:hidden; opacity:0; }
-.overload-cast { position:absolute; inset:0; display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:2px; }
-.overload-portrait { position:relative; overflow:hidden; isolation:isolate; background:linear-gradient(145deg,#9b75d0,#3b2458 65%,#160d26); }
-.overload-portrait[data-group='solar'] { background:linear-gradient(145deg,#e1bc6e,#73501d 65%,#211608); }
-.overload-portrait img { position:absolute; height:100%; width:150%; max-width:none; left:-25%; top:5%; object-fit:cover; object-position:50% 0; }
-.overload-portrait::after { content:''; position:absolute; inset:0; background:linear-gradient(0deg,#08060c 0%,transparent 30%); }
-.overload-portrait>span { position:absolute; z-index:1; bottom:5%; left:7%; right:7%; color:white; font-size:clamp(11px,1.8vw,28px); font-weight:800; text-shadow:0 2px 6px black; }
-.overload-portrait small { display:block; font-size:.55em; letter-spacing:.1em; }
-.overload-header { position:absolute; z-index:1; top:0; left:0; right:0; display:flex; justify-content:space-between; gap:8px; padding:2% 3%; color:white; background:linear-gradient(#0b0810d9,transparent); font-size:clamp(9px,1.2vw,16px); font-weight:700; letter-spacing:.13em; }
-.overload-veil { position:absolute; inset:0; z-index:2; background:linear-gradient(120deg,#08070b,#1d0710); opacity:0; }
+/* Final broadcast: eight individual black silhouettes on one crimson field. */
+.overload { position:absolute; inset:0; z-index:8; overflow:hidden; background:#b31328; visibility:hidden; opacity:0; }
+.overload-cast { position:absolute; inset:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.06fr) minmax(0,1.38fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.04fr) minmax(0,1.11fr) minmax(0,.99fr); gap:0; }
+.overload-portrait { position:relative; overflow:hidden; isolation:isolate; opacity:0; background:transparent; }
+.overload-portrait img { position:absolute; height:87%; width:92%; max-width:none; left:4%; bottom:6%; object-fit:contain; object-position:50% 100%; filter:brightness(0); transform:translateX(var(--slice-shift,0px)); }
+.overload-veil { position:absolute; inset:0; z-index:2; background:#080408; opacity:0; pointer-events:none; }
 .overload-comments { position:absolute; inset:0; z-index:3; overflow:hidden; }
 .overload-comment { position:absolute; left:min(var(--x),calc(100% - 13rem)); top:var(--y); max-width:min(42vw,28rem); width:max-content; padding:.45em .7em; color:#f1edf4; background:#15121bea; border-left:2px solid #b2a1c9; box-shadow:0 3px 14px #0007; font-size:clamp(12px,1.65vw,25px); line-height:1.24; opacity:0; visibility:hidden; transform:translateY(7px); transition:opacity .16s ease-out,transform .16s ease-out; overflow-wrap:anywhere; }
 .overload-comment small { display:block; font-size:.58em; color:#c0b9c9; margin-bottom:.2em; letter-spacing:.04em; }
@@ -25,13 +21,18 @@
 .overload-shutdown { position:absolute; inset:0; z-index:26; background:#000; visibility:hidden; opacity:0; display:grid; place-items:center; }
 .overload-shutdown i { display:block; width:100%; height:100%; background:#f3f1f2; transform-origin:center; }
 @media (max-width:767px) and (orientation:portrait) {
-  .overload-cast { grid-template-columns:repeat(4,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr)); }
-  .overload-portrait img { height:110%; width:160%; left:-30%; }
-  .overload-header { padding:3% 3%; letter-spacing:.02em; }
+  .overload-cast { grid-template-columns:minmax(0,1fr) minmax(0,1.06fr) minmax(0,1.38fr) minmax(0,1fr); grid-template-rows:repeat(2,minmax(0,1fr)); }
+  .overload-portrait img { height:94%; width:90%; left:5%; bottom:3%; }
   .overload-comment { left:min(var(--x),calc(100% - 9rem)); max-width:55vw; font-size:clamp(12px,3.8vw,17px); }
   .overload[data-broken='true'] .overload-comment[data-raw='true'] { font-size:clamp(15px,calc(3.2vw * var(--size)),34px); max-width:72vw; }
 }
 @media (prefers-reduced-motion:reduce) { .overload-comment { transition:none; transform:none; } .overload-tears { display:none; } }
 /* The global audio control remains available during playback, but not after the broadcast shuts off. */
 .ranking-cinematic:is([data-ending-phase='shutdown'],[data-ending-phase='ended']) ~ .game-audio-settings { display:none; }
-.overload-header { padding-right:max(3%,58px); }
+
+
+.overload-signal { pointer-events:none; }
+.overload-signal[data-eroding='true'] .overload-tears i { height:1%; background:#1b070caa; }
+.overload-signal[data-eroding='true'] .overload-tears i:nth-child(2) { height:3%; background:#d92b4266; }
+.overload-signal[data-eroding='true'] .overload-tears i:nth-child(3) { background:#000b; }
+@media (prefers-reduced-motion:reduce) { .overload-signal canvas { opacity:0; } }

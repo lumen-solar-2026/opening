@@ -9,13 +9,11 @@ export function EndingFinale() {
       <section className="overload" data-overload aria-hidden="true">
         <div className="overload-cast" data-overload-cast>
           {ARTISTS.map((artist) => (
-            <div className="overload-portrait" data-group={artist.group} key={artist.id}>
+            <div className="overload-portrait" data-silhouette key={artist.id}>
               <img src={castAsset(artist.id, 'standing')} alt="" draggable={false} loading="eager" decoding="sync" />
-              <span>{artist.name}<small>{artist.english}</small></span>
             </div>
           ))}
         </div>
-        <header className="overload-header"><span>● LIVE / LUMEN &amp; SOLAR</span><span>EVERYONE IS WATCHING.</span></header>
         <div className="overload-veil" data-overload-veil />
         <div className="overload-comments">
           {Array.from({ length: 76 }, (_, i) => {

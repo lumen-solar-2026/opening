@@ -19,12 +19,11 @@ export function RankingCinematic({ audio, onComplete }: { audio?: StageAudio | n
     if (!el) return
     audio?.startEndingMusic()
     const built = buildEndingTimeline(el, (phase) => {
-      if (phase === 'shutdown') { audio?.stopEndingMusic(0.015); audio?.resetLayers() }
+      if (phase === 'shutdown') { audio?.stopEndingMusic(0.025); audio?.resetLayers() }
       if (phase === 'ended') audio?.resetLayers()
     }, () => complete.current?.(), () => audio?.mainMusicElapsed() ?? null, (cue) => {
       if (cue === 'comment') audio?.voteClick()
-      else audio?.signalBreak()
-    })
+    }, (progress) => audio?.setEndingErosion(progress))
     return () => { built.kill(); audio?.resetLayers() }
   }, [audio])
 
