@@ -1,5 +1,5 @@
-const MAIN_LINES = ['당신의 아이돌에게', '투표하세요!']
-const SUB = 'VOTE FOR YOUR IDOL!'
+const MAIN_LINES = ['당신의 아이돌을', '만나보세요!']
+const SUB = 'MEET YOUR IDOLS!'
 
 function Chars({ text, className }: { text: string; className?: string }) {
   return Array.from(text).map((ch, i) => (
@@ -33,7 +33,7 @@ export function VoteTitle({ idolGlitch = false }: { idolGlitch?: boolean }) {
     <div className="vote-title pointer-events-none absolute inset-0 z-20 overflow-hidden" data-vote aria-hidden="true">
       <div className="vote-depth absolute inset-0" data-depth="back">
         <p className="vote-echo font-display" data-echo>
-          VOTE
+          LIVE
         </p>
       </div>
 
@@ -46,7 +46,7 @@ export function VoteTitle({ idolGlitch = false }: { idolGlitch?: boolean }) {
       <div className="vote-copy absolute inset-0 flex flex-col justify-center" data-depth="front">
         <p className="vote-kicker flex items-center font-display tracking-widest" data-kicker>
           <span className="vote-dot rounded-full bg-alert" />
-          LIVE VOTE · ON AIR
+          LIVE SHOW · ON AIR
         </p>
         <h2 className="vote-main font-sans font-bold">
           {MAIN_LINES.map((line, index) => (
