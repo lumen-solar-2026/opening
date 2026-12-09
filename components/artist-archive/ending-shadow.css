@@ -1,0 +1,57 @@
+.kinetic { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: linear-gradient(110deg, #73516e 0%, #493663 45%, #21152b 100%); }
+.kinetic-red { position: absolute; inset: 0; background: linear-gradient(110deg, #9e1927, #660c1d 52%, #1a0811); opacity: 0; }
+.kinetic-texture { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: .16; background-image: radial-gradient(#efe8dc 1px, transparent 1px); background-size: 6px 6px; }
+.kinetic-scene { position: absolute; inset: 0; overflow: hidden; visibility: hidden; }
+.kinetic-angles { position: absolute; inset: 0; background: linear-gradient(112deg, transparent 0 34%, #06050a75 34% 35%, #05040940 35% 77%, transparent 77%); }
+.kinetic-atmosphere { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at 72% 48%, #ff293633, transparent 58%); }
+.kinetic-number { position: absolute; left: 0; top: 7%; color: transparent; -webkit-text-stroke: 1px #efe8dc80; opacity: .35; font: 400 clamp(170px, 42vw, 650px)/.8 var(--font-anton), Impact, sans-serif; letter-spacing: -.1em; }
+.kinetic-header { position: absolute; z-index: 5; inset: 4% 4% auto; display: flex; justify-content: space-between; gap: 1rem; font: 700 clamp(10px, 1.1vw, 15px)/1.2 var(--font-plex-kr), sans-serif; letter-spacing: .14em; }
+.kinetic-info { position: absolute; left: 5%; bottom: 14%; z-index: 6; width: 44%; text-shadow: 3px 4px #09070c; }
+.kinetic-tag { display: inline-block; background: var(--solar); color: var(--ink); padding: 4px 9px; transform: skewX(-9deg); text-shadow: none; font: 700 12px var(--font-plex-kr), sans-serif; letter-spacing: .12em; }
+.kinetic-info h2 { margin: 8px 0; font: 400 clamp(40px, 7.5vw, 110px)/.86 var(--font-anton), Impact, sans-serif; letter-spacing: -.035em; transform: skewX(-7deg); overflow-wrap: anywhere; }
+.kinetic-info p { margin: 0; color: var(--solar); font-size: clamp(13px, 1.6vw, 22px); font-weight: 800; }
+.kinetic-info p span { font-size: .7em; color: var(--bone); }
+.kinetic-votes { margin-top: 12px; font-variant-numeric: tabular-nums; }
+.kinetic-votes b { font: 400 clamp(18px, 2.3vw, 32px) var(--font-anton), Impact, sans-serif; }
+.kinetic-votes span { display: block; font-size: 9px; letter-spacing: .15em; opacity: .7; }
+.kinetic-figure { position: absolute; z-index: 3; left: 71%; top: 5%; bottom: 0; width: 53%; transform: translateX(-50%); filter: drop-shadow(0 0 28px #eb263b24); }
+.kinetic-figure img { position: absolute; left: 0; top: 0; display: block; width: 100%; height: auto; max-width: none; filter: brightness(0); }
+.kinetic-depth { position: absolute; inset: 0; pointer-events: none; perspective: 1050px; }
+.kinetic-depth--back { z-index: 1; opacity: .42; filter: blur(.7px); }
+.kinetic-depth--middle { z-index: 2; opacity: .84; }
+.kinetic-depth--front { z-index: 4; opacity: .94; }
+.kinetic-plane { position: absolute; inset: -12% -14%; transform: rotate(-12deg); transform-origin: 53% 52%; }
+.kinetic-depth--back .kinetic-plane { transform: rotate(-12deg) translateZ(-100px); }
+.kinetic-depth--front .kinetic-plane { transform: rotate(-12deg) translateZ(35px) scale(1.04); }
+.kinetic-comment { position: absolute; display: block; width: max-content; max-width: 65%; padding: .46em .82em .52em; opacity: 0; background: #171219c9; border-top: 1px solid #ffffff18; color: #c2b9bd; font: 500 clamp(13px, 1.65vw, 25px)/1.12 var(--font-plex-kr), sans-serif; letter-spacing: -.045em; white-space: nowrap; }
+.kinetic-comment[data-hostile='true'] { background: linear-gradient(105deg, #e42f33e0, #910d1c94); border-top-color: #ffaba74d; color: #fff3ec; box-shadow: 0 0 24px #e7192528, 0 12px 30px #17020845; }
+.kinetic-comment[data-focus='true'] { max-width: 70%; font-size: clamp(22px, 3.8vw, 57px); font-weight: 700; letter-spacing: -.06em; }
+.kinetic-depth--back .kinetic-comment { font-size: clamp(12px, 1.25vw, 20px); }
+.kinetic-comment strong { font-weight: 900; }
+.kinetic-topline { position: absolute; top: 9%; right: 4%; font: 700 10px var(--font-plex-kr), sans-serif; opacity: .6; letter-spacing: .18em; }
+.kinetic-stripe { position: absolute; z-index: 6; left: -2%; right: -2%; bottom: 4%; height: 3.5%; min-height: 20px; display: flex; align-items: center; overflow: hidden; background: var(--solar); color: var(--ink); transform: skewY(-2deg); font: 700 clamp(10px, 1.15vw, 17px) var(--font-plex-kr), sans-serif; letter-spacing: .06em; white-space: nowrap; }
+.kinetic-stripe span { padding-left: 4%; }
+.kinetic-scene[data-side='left'] .kinetic-figure { left: 29%; }
+.kinetic-scene[data-side='left'] .kinetic-info { left: 57%; }
+.kinetic-scene[data-side='left'] .kinetic-number { left: 48%; }
+@media (max-width: 600px) {
+  .kinetic-figure, .kinetic-scene[data-side='left'] .kinetic-figure { left: 64%; top: 9%; width: 82%; }
+  .kinetic-info, .kinetic-scene[data-side='left'] .kinetic-info { left: 5%; bottom: 11%; width: 75%; }
+  .kinetic-info h2 { font-size: 10vw; }
+  .kinetic-number, .kinetic-scene[data-side='left'] .kinetic-number { left: 0; top: 12%; font-size: 70vw; }
+  .kinetic-plane { inset: -4% -24%; }
+  .kinetic-plane, .kinetic-depth--back .kinetic-plane { transform: rotate(-10deg); }
+  .kinetic-depth--front .kinetic-plane { transform: rotate(-10deg) scale(1.04); }
+  .kinetic-comment { max-width: 72%; padding: .38em .6em; font-size: clamp(12px, 3.2vw, 19px); white-space: normal; }
+  .kinetic-comment[data-focus='true'] { max-width: 72%; font-size: clamp(19px, 5.1vw, 31px); }
+  .kinetic-depth--back .kinetic-comment { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .kinetic-comment { will-change: auto; } }
+
+@media (max-width: 767px) and (orientation: portrait) {
+  .kinetic-header { inset: max(14px, env(safe-area-inset-top)) 58px auto 4%; gap:7px; padding-right:0; font-size:clamp(8px, 2.45vw, 11px); letter-spacing:.04em; }
+  .kinetic-header span { white-space:nowrap; }
+  .kinetic-topline { top:8%; font-size:9px; letter-spacing:.08em; }
+  .kinetic-figure, .kinetic-scene[data-side='left'] .kinetic-figure { left:64%; top:13%; width:74%; }
+  .kinetic-info, .kinetic-scene[data-side='left'] .kinetic-info { z-index:7; left:5%; bottom:11%; width:76%; background:linear-gradient(90deg,#09070cbd,transparent); }
+}
