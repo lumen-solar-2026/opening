@@ -19,6 +19,7 @@ export const AUDIO_SLOTS = {
   whoosh: publicAsset('/audio/transition-whoosh.mp3'),
   impact: publicAsset('/audio/impact.mp3'),
   endingMusic: publicAsset('/audio/survival-stage.mp3'),
+  rankingEdit: publicAsset('/audio/survival-stage-ranking-edit.mp3'),
 } as const
 
 type Slot = keyof typeof AUDIO_SLOTS
@@ -30,8 +31,8 @@ type Loop = { source: AudioBufferSourceNode; gain: GainNode }
 export const ENDING_MUSIC_ENABLED = true
 export const MENU_START = 6.32
 export const MAIN_START = 22.44
-const MUSIC_RATE = (MAIN_START - MENU_START) / 16
-export const ACTIVE_AUDIO_SLOTS = ['endingMusic', 'crowd', 'footsteps', 'stairs'] as const
+export const MUSIC_RATE = (MAIN_START - MENU_START) / 16
+export const ACTIVE_AUDIO_SLOTS = ['endingMusic', 'rankingEdit', 'crowd', 'footsteps', 'stairs'] as const
 const MAX_VOLUME = 0.9
 export const DEFAULT_AUDIO_SETTINGS = { master: 0.65, music: 0.85, effects: 0.45, muted: false }
 export type AudioSettings = typeof DEFAULT_AUDIO_SETTINGS
@@ -117,7 +118,7 @@ export class StageAudio {
     if (!this.ctx || this.loading) return this.loading ?? Promise.resolve()
     const ctx = this.ctx
     this.loading = Promise.all(
-      slots.filter((slot) => slot !== 'endingMusic' || ENDING_MUSIC_ENABLED).map(async (slot) => {
+      slots.filter((slot) => (slot !== 'endingMusic' && slot !== 'rankingEdit') || ENDING_MUSIC_ENABLED).map(async (slot) => {
         try {
           const res = await fetch(AUDIO_SLOTS[slot])
           const type = res.headers.get('content-type') ?? ''
@@ -294,22 +295,24 @@ export class StageAudio {
     osc.stop(t + 0.35)
   }
 
-  /** The archive and ranking share one decoded file; only the selected region loops. */
+  /** Keep the original menu loop; play the approved ranking edit once. */
   private startMusic(mode: 'menu' | 'main') {
     if (!ENDING_MUSIC_ENABLED || this.disposed) return
     const ctx = this.ctx
-    const buffer = this.buffers.get('endingMusic')
+    const edit = mode === 'main' ? this.buffers.get('rankingEdit') : null
+    const buffer = edit ?? this.buffers.get('endingMusic')
+    const offset = edit ? 0 : mode === 'menu' ? MENU_START : MAIN_START
     const same = this.musicMode === mode && this.loops.has('endingMusic')
     this.musicMode = mode
-    if (same || !ctx || !this.master || !buffer || buffer.duration <= MAIN_START) return
+    if (same || !ctx || !this.master || !buffer || buffer.duration <= offset) return
     const now = ctx.currentTime
     this.stopErosionNoise()
     this.retireMusic(0.055)
     const source = ctx.createBufferSource()
     source.buffer = buffer
     source.playbackRate.value = MUSIC_RATE
-    source.loop = true
-    source.loopStart = mode === 'menu' ? MENU_START : MAIN_START
+    source.loop = mode === 'menu'
+    source.loopStart = mode === 'menu' ? MENU_START : 0
     source.loopEnd = mode === 'menu' ? MAIN_START : buffer.duration
     const gain = ctx.createGain()
     gain.gain.setValueAtTime(0, now)
@@ -323,7 +326,7 @@ export class StageAudio {
       if (this.loops.get('endingMusic')?.source === source) this.loops.delete('endingMusic')
       source.disconnect(); gain.disconnect()
     }
-    source.start(now, mode === 'menu' ? MENU_START : MAIN_START)
+    source.start(now, offset)
   }
 
   startMenuMusic() { this.startMusic('menu') }
@@ -367,12 +370,12 @@ export class StageAudio {
     if (!ctx || !this.master || this.disposed || this.musicMode !== 'main') return
     const p = Math.max(0, Math.min(1, progress))
     const now = ctx.currentTime
-    this.musicFilter?.frequency.setTargetAtTime(18000 * Math.pow(230 / 18000, p), now, .09)
+    this.musicFilter?.frequency.setTargetAtTime(18000 * Math.pow(1600 / 18000, p), now, .09)
     const music = this.loops.get('endingMusic')
     if (music) {
       // Shallow packet-loss dropouts only late in the sequence; leave playback clock intact.
-      const dropout = p > .72 && Math.floor(p*130)%5 === 0 ? .50 : 1
-      music.gain.gain.setTargetAtTime(.95 * (1 - .98*Math.pow(p,1.8)) * dropout, now, .05)
+      const dropout = 1
+      music.gain.gain.setTargetAtTime(.95 * (1 - .48*Math.pow(p,3)) * dropout, now, .05)
     }
     if (p <= .12 || !this.noise) return
     if (!this.erosionNoise) {
@@ -388,7 +391,7 @@ export class StageAudio {
       source.start()
     }
     const {gain,filter} = this.erosionNoise
-    gain.gain.setTargetAtTime(.24 * Math.pow((p-.12)/.88,1.6), now, .08)
+    gain.gain.setTargetAtTime(.13 * Math.pow((p-.12)/.88,1.6), now, .08)
     filter.frequency.setTargetAtTime(850 + 1500*p, now, .12)
   }
 
