@@ -4,11 +4,25 @@ import { RANK_IDS, votesAt } from './ending-data'
 import type { CommentKind } from './live-comments-data'
 
 export const SCENE_DURATION = 4
-export const OVERLOAD_START = RANK_IDS.length * SCENE_DURATION
-export const SIGNAL_START = OVERLOAD_START + 11
-export const SHUTDOWN_START = OVERLOAD_START + 12.65
-export const BLACKOUT_START = OVERLOAD_START + 13
-export const END_TIME = OVERLOAD_START + 14
+// Extended F edit: same ranking and splice; original riff ends at the quiet 1:33.08 boundary.
+// Convert media time to the audio engine's 1.0075x wall clock.
+const RATE = (22.44 - 6.32) / 16
+const clock = (seconds: number) => seconds / RATE
+export const OVERLOAD_START = clock(33.39)
+export const SIGNAL_START = clock(40.76)
+export const SHUTDOWN_START = clock(41.20)
+export const BLACKOUT_START = clock(41.41700)
+export const END_TIME = BLACKOUT_START + 1
+const RIFF_HITS = [33.41,33.60,33.82,34.01,34.32,34.43,34.56,34.67,34.88,35.01,35.20,35.43,35.54,35.80,36.09,36.20,36.43,36.57,36.81,36.95,37.15,37.27,37.43,37.69,38.72,39.11,39.48,39.73,40.11,40.37,40.74,41.12].map(t=>Math.max(0,clock(t-.025)-OVERLOAD_START))
+const COMMENT_HITS = [1,3,4,7,9,11,12,13,15,17,20,23,26]
+const COMMENT_COUNTS = [1,1,1,2,2,3,4,5,7,9,12,14,15]
+const COMMENT_TIMES = COMMENT_HITS.flatMap((hit,i)=>Array.from({length:COMMENT_COUNTS[i]},()=>RIFF_HITS[hit]))
+const LOSS_START = RIFF_HITS[11]
+const BROKEN = RIFF_HITS[20]
+const NOISE_START = RIFF_HITS[23]
+const AUDIO_EROSION_START = RIFF_HITS[26]
+const SIGNAL_LOCAL = SIGNAL_START - OVERLOAD_START
+const SHUTDOWN_LOCAL = SHUTDOWN_START - OVERLOAD_START
 
 type EndingPhase = 'ranking' | 'overload' | 'signal' | 'shutdown' | 'ended'
 const clamp = (n: number) => Math.max(0, Math.min(1, n))
@@ -55,8 +69,8 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
     one('[data-text]', node).textContent = entry?.text ?? ''
     one('[data-user]', node).textContent = handles[i % handles.length]
     node.dataset.hostile = String(entry?.kind === 'hostile')
-    // Sparse arrivals, then clusters. The last 44 land in the final 2.4s.
-    const at = i < 4 ? [2, 3.05, 3.8, 4.35][i] : i < 12 ? 4.65 + (i - 4) * .27 : i < 32 ? 6.7 + (i - 12) * .092 : 8.5 + Math.floor((i - 32) / 4) * .205
+    // Sparse arrivals, then clusters. The final clusters follow measured attacks in the short F riff.
+    const at = COMMENT_TIMES[i] ?? RIFF_HITS[26]
     return { node, at, visible: false }
   })
   function show(node: HTMLElement, opacity: number) {
@@ -140,7 +154,7 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
         show(scene.node, active ? 1 : 0)
       }
       if (!active) return
-      const local = time - index * SCENE_DURATION
+      const local = Math.min(SCENE_DURATION, time - index * SCENE_DURATION)
       const side = index === 2 || index === 5 ? -1 : 1
       const entrance = reduced ? 1 : smooth(local / .45)
       const travel = reduced ? 0 : clamp(local / SCENE_DURATION)
@@ -160,13 +174,18 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
     if (!rank && !ended && !shutting) {
       // Eight independent reveals, then staggered horizontal pixel dropout.
       // All motion is local to the signal; the camera never moves.
+      // One directional graphic cut on the splice; never move the camera.
+      const cut = smooth(local / .22)
+      overload.style.setProperty('--cut-x', `${-115 + cut * 230}%`)
+      overload.style.setProperty('--cut-opacity', String(reduced || local >= .22 ? 0 : .95 * (1 - smooth((local - .13) / .09))))
       const step = Math.floor(local * 10)
       const refreshMask = step !== erosionStep
       erosionStep = step
       silhouettes.forEach(({node, core, fragments}, i) => {
-        const reveal = smooth((local - i * .21) / .16)
+        const reveal = smooth(local / .10)
         // Stagger losses, but finish every silhouette before the final signal break.
-        const loss = clamp((local - (5.55 + i * .28)) / 2.85)
+        const hit = RIFF_HITS.filter(t => t <= local).length - 1
+        const loss = clamp((hit - 11 - (i % 4)) / (29 - 11 - (i % 4)))
         node.style.opacity = String(reveal * (reduced ? 1 - smooth(loss) : loss >= 1 ? 0 : 1))
         node.dataset.loss = String(loss)
         if (!refreshMask) return
@@ -182,8 +201,8 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
         fragments.style.opacity = String(.94 * (1 - smooth((loss-.83)/.17)))
         fragments.style.transform = `translate(${Math.round(Math.sin(step*.85+i*2.9)*(8+loss*22))}px, ${Math.round(Math.cos(step*.43+i)*loss*5)}px)`
       })
-      veil.style.opacity = String(.72 * smooth((local - 5.3) / 6.4))
-      overload.dataset.broken = String(local >= 7.7)
+      veil.style.opacity = String(.72 * smooth((local - LOSS_START) / (SIGNAL_LOCAL - LOSS_START)))
+      overload.dataset.broken = String(local >= BROKEN)
       comments.forEach((item, i) => {
         const visible = local >= item.at
         if (visible !== item.visible) { item.visible = visible; item.node.dataset.visible = String(visible) }
@@ -191,9 +210,9 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
         const age = local - item.at
         const raw = i >= 24
         // The small SNS cards vanish completely before the typographic storm.
-        const cardFade = 1 - smooth((local - 7.7) / .65)
-        const disappearAt = 11.15 + ((i * 13) % 17) / 17 * .68
-        const decay = smooth((local - disappearAt) / .55)
+        const cardFade = 1 - smooth((local - BROKEN) / .35)
+        const disappearAt = SIGNAL_LOCAL + ((i * 13) % 17) / 17 * .18
+        const decay = smooth((local - disappearAt) / .29)
         const opacity = raw ? (1 - decay) * smooth(age / .13) : cardFade * (1 - .45 * smooth((age - 2.1) / 2.1)) * smooth(age / .16)
         item.node.style.opacity = String(opacity)
         if (raw && !reduced && decay > 0) {
@@ -205,27 +224,27 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
           }
         }
       })
-      if (local < 6.7) {
+      if (local < BROKEN) {
         const cue = comments.filter(c => c.at <= local).length - 1
         if (cue > commentCue && cue >= 0) { commentCue = cue; onCue?.('comment') }
       }
     }
-    const eroding = !rank && !shutting && !ended && local >= 6.7
-    const soundProgress = clamp((local - 4) / 8.65)
+    const eroding = !rank && !shutting && !ended && local >= NOISE_START
+    const soundProgress = clamp((local - AUDIO_EROSION_START) / (SHUTDOWN_LOCAL - AUDIO_EROSION_START))
     if (!rank && !shutting && !ended && Math.floor(local*10) !== audioStep) {
       audioStep = Math.floor(local*10)
       onErosion?.(soundProgress)
     }
-    show(signalScreen, signal ? 1 : eroding ? smooth((local-6.7)/4.3) * .52 : 0)
+    show(signalScreen, signal ? 1 : eroding ? smooth((local-NOISE_START)/(SIGNAL_LOCAL-NOISE_START)) * .52 : 0)
     signalScreen.dataset.eroding = String(eroding && !signal)
     if (eroding && !signal) {
-      drawNoise(.10 + .52 * smooth((local-6.7)/4.3), local)
+      drawNoise(.10 + .52 * smooth((local-NOISE_START)/(SIGNAL_LOCAL-NOISE_START)), local)
       white.style.opacity = '0'
     }
     if (signal) {
       const p = clamp((time - SIGNAL_START) / (SHUTDOWN_START - SIGNAL_START))
       drawNoise(.70 + .30*p, local)
-      white.style.opacity = String(reduced ? .06 * p : .28 * smooth((p - .78) / .22))
+      white.style.opacity = String(reduced ? .06 * p : .16 * smooth((p - .78) / .22))
       const cue = p < .33 ? 0 : p < .66 ? 1 : 2
       if (cue > noiseCue) { noiseCue = cue; onCue?.('noise') }
     }
@@ -239,7 +258,7 @@ export function buildEndingTimeline(root: HTMLElement, onPhase: (phase: EndingPh
   }
   function tick(now: number) {
     if (stopped) return
-    const elapsed = currentTime < SHUTDOWN_START ? musicTime?.() : null
+    const elapsed = currentTime < BLACKOUT_START ? musicTime?.() : null
     const fallback = currentTime + Math.max(0, now - lastWall) / 1000
     lastWall = now
     render(Math.min(END_TIME, Math.max(currentTime, elapsed ?? fallback)))

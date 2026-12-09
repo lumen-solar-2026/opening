@@ -33,3 +33,6 @@
 }
 @media (prefers-reduced-motion:reduce) { .overload-comment { transform:translateX(-50%); } .overload-tears { display:none; } .overload-signal canvas { opacity:0; } }
 .ranking-cinematic:is([data-ending-phase='shutdown'],[data-ending-phase='ended']) ~ .game-audio-settings { display:none; }
+/* One sharp diagonal broadcast cut exactly at the F edit splice. */
+.overload::after { content:''; position:absolute; inset:-10% -30%; z-index:5; pointer-events:none; background:linear-gradient(112deg,transparent 0 42%,#110307 42% 50%,#ad293b 50% 52%,transparent 52%); transform:translateX(var(--cut-x,-115%)); opacity:var(--cut-opacity,0); }
+@media (prefers-reduced-motion:reduce) { .overload::after { display:none; } }
