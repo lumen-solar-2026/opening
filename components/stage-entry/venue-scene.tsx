@@ -31,7 +31,10 @@ function CameraRig({ rig }: { rig: Rig }) {
     camera.position.set(rig.x + Math.sin(stride) * 0.014 * walk, smoothY.current, rig.z)
     camera.rotation.order = 'YXZ'
     camera.rotation.y = rig.yaw - look.current.x * 0.09
-    camera.rotation.x = rig.pitch - look.current.y * 0.055
+    // A small portrait-only upward aim lowers the stage in the tall viewport.
+    // Desktop follows the untouched original rig.
+    const portrait = camera.aspect < 1 && window.innerWidth <= 767
+    camera.rotation.x = rig.pitch - look.current.y * 0.055 + (portrait ? 0.10 : 0)
     camera.rotation.z = Math.sin(stride * 0.5) * 0.0035 * walk
     if (Math.abs(camera.fov - rig.fov) > 0.01) {
       camera.fov = rig.fov
