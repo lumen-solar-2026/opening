@@ -712,3 +712,41 @@
   .game-audio-toggle { width:44px; height:44px; background:#18171eaa; border-color:#82738980; }
   .game-audio-toggle svg { width:17px; height:17px; }
 }
+
+
+/* Mobile portrait title + walk-in: use the visible screen from the first frame.
+   Do not apply to artist archive, ranking finale, or desktop. */
+@media (max-width: 767px) and (orientation: portrait) {
+  .stage-wrap { inset: 0 0 auto; height: 100vh; height: 100dvh; }
+  .stage-wrap > .stage { width: 100%; height: 100%; aspect-ratio: auto; }
+  .stage :is(.hud-rec,.hud-viewers) { top: max(14px, env(safe-area-inset-top)) !important; }
+  .stage .hud-rec { left: 12px !important; }
+  .stage .hud-viewers { right: 60px !important; max-width: 48%; }
+  .stage .hud-camera-meta, .stage .hud-battery { display: none; }
+  .stage .hud-legal { bottom: max(10px, env(safe-area-inset-bottom)) !important; left: 12px !important; right: 12px; font-size: 9px !important; text-align: center; padding: 6px; background: #0d0a12d9; }
+  /* Keep the same portrait layout on the frozen split copies. */
+  .stage .scene-panel .char { top: 17% !important; }
+  .stage .scene-panel .char[data-tone='lumen'] { left: 4% !important; }
+  .stage .scene-panel .char[data-tone='solar'] { left: auto !important; right: 4%; }
+  .stage .scene-panel .char-body { scale: 1.24; transform-origin: 50% 0; }
+  .stage[data-focus-tone='lumen'] .char[data-tone='lumen'] .char-body,
+  .stage[data-focus-tone='solar'] .char[data-tone='solar'] .char-body { scale: 1.27; }
+  .stage .scene-panel .sns-layer .print { top: 10% !important; }
+  .stage .scene-panel .sns-layer .print[data-tone='lumen'] { left: 25% !important; width: 24cqw; }
+  .stage .scene-panel .sns-layer .print[data-tone='solar'] { left: 51% !important; width: 24cqw; top: 13% !important; }
+  .stage .scene-panel .ribbon-bone { top: 48% !important; font-size: 12px !important; }
+  .stage .scene-panel .ribbon-ink { top: calc(48% + 28px) !important; font-size: 11px !important; }
+  .stage .scene-panel .layer:has(.connect-btn) { left: 9% !important; width: 82% !important; bottom: max(11%, calc(env(safe-area-inset-bottom) + 52px)) !important; }
+  .stage .scene-panel .layer:has(.connect-btn) p { font-size: 12px !important; text-shadow: 0 2px 6px #000; }
+  .stage .scene-panel .layer:has(.connect-btn) .in-slam > span:first-child,
+  .stage .scene-panel .layer:has(.connect-btn) .in-slam > span:nth-child(2) > span:last-child { font-size: 17cqw !important; }
+  .stage .scene-panel .layer:has(.connect-btn) .in-slam > span:nth-child(2) > span:first-child { font-size: 7cqw !important; }
+  .stage .scene-panel .layer:has(.connect-btn) .jitter { font-size: 2.8cqw !important; top: 14cqw !important; right: -2cqw !important; }
+  .stage .connect-btn { margin-top: 16px; padding: 12px 30px !important; font-size: 17px !important; min-width: 160px; min-height: 48px; }
+  .stage .connect-btn .font-display { font-size: 10px !important; }
+  .stage .pair-prev, .stage .pair-next { top: 42%; }
+  .stage .pair-playback { top: max(44px, calc(env(safe-area-inset-top) + 32px)); }
+  /* Mobile compositor: no intermittent colored strip over character layers. */
+  .stage .distort-band, .stage .scanlines-glitch { display: none; }
+  .stage[data-entry='connected'] .scene-panel { visibility: hidden; }
+}
