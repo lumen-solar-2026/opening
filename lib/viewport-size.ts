@@ -18,6 +18,9 @@ export function watchViewportSize(host: HTMLElement, onSize: (width: number, hei
   const schedule = () => {
     if (!disposed && !frame) frame = requestAnimationFrame(measure)
   }
+  // The host can resize during a scene transition without a window resize.
+  const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null
+  observer?.observe(host)
   const viewport = window.visualViewport
   window.addEventListener('resize', schedule)
   window.addEventListener('orientationchange', schedule)
@@ -27,6 +30,7 @@ export function watchViewportSize(host: HTMLElement, onSize: (width: number, hei
   return () => {
     disposed = true
     cancelAnimationFrame(frame)
+    observer?.disconnect()
     window.removeEventListener('resize', schedule)
     window.removeEventListener('orientationchange', schedule)
     document.removeEventListener('fullscreenchange', schedule)
