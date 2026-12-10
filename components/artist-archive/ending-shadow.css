@@ -55,3 +55,18 @@
   .kinetic-figure, .kinetic-scene[data-side='left'] .kinetic-figure { left:64%; top:13%; width:74%; }
   .kinetic-info, .kinetic-scene[data-side='left'] .kinetic-info { z-index:7; left:5%; bottom:11%; width:76%; background:linear-gradient(90deg,#09070cbd,transparent); }
 }
+
+
+/* Mobile-only ranking compositing guard. Keep the intended design and timing,
+   but remove nested 3D/filter surfaces that may flash their rectangular bounds on iOS. */
+@media (max-width: 767px) and (pointer: coarse), (max-width: 767px) and (orientation: portrait) {
+  .kinetic-scene { isolation: isolate; }
+  .kinetic-angles { transform: none !important; }
+  .kinetic-figure { filter: none; }
+  .kinetic-figure img { filter: brightness(0); }
+  .kinetic-depth { perspective: none; }
+  .kinetic-depth--back { filter: none; }
+  .kinetic-depth--back .kinetic-plane { transform: rotate(-10deg); }
+  .kinetic-depth--front .kinetic-plane { transform: rotate(-10deg) scale(1.04); }
+  .kinetic-comment[data-hostile='true'] { box-shadow: none; }
+}
