@@ -53,6 +53,8 @@ export class StageAudio {
   private volume = DEFAULT_AUDIO_SETTINGS.master
   private muted = false
   private disposed = false
+  private explicitlyPaused = false
+  private recoveryArmed = false
   private musicMode: 'off' | 'menu' | 'main' = 'off'
   private musicStartedAt = 0
   private musicFilter: BiquadFilterNode | null = null
@@ -91,10 +93,12 @@ export class StageAudio {
     this.crowdFilter.type = 'lowpass'
     this.crowdFilter.frequency.value = 380
     this.crowdFilter.Q.value = 0.6
-    this.crowdPan = ctx.createStereoPanner()
+    this.crowdPan = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null
     this.crowdBus = ctx.createGain()
     this.crowdBus.gain.value = 0
-    this.crowdFilter.connect(this.crowdPan).connect(this.crowdBus).connect(this.effectsBus)
+    if (this.crowdPan) this.crowdFilter.connect(this.crowdPan).connect(this.crowdBus)
+    else this.crowdFilter.connect(this.crowdBus)
+    this.crowdBus.connect(this.effectsBus)
 
     const length = ctx.sampleRate * 2
     this.noise = ctx.createBuffer(1, length, ctx.sampleRate)
@@ -102,15 +106,71 @@ export class StageAudio {
     for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1
   }
 
-  /** Must run synchronously inside the user's click so iOS Safari unlocks output. */
-  unlock() {
+  /** Keep recovery inside trusted gestures; never restart an intentionally paused scene. */
+  private recoverOnGesture = (event: Event) => {
+    if (!event.isTrusted || this.explicitlyPaused || this.disposed || this.ctx?.state === 'running') return
+    this.wakeContext(true)
+  }
+
+  private recoverOnVisible = () => {
+    if (document.visibilityState === 'visible' && !this.explicitlyPaused && !this.disposed && this.ctx?.state !== 'running') {
+      this.wakeContext(false)
+    }
+  }
+
+  private armRecovery() {
+    if (this.recoveryArmed || typeof document === 'undefined') return
+    this.recoveryArmed = true
+    // touchend is important on older iOS; click and pointerup cover newer browsers.
+    for (const event of ['touchend', 'pointerup', 'click', 'keydown']) {
+      document.addEventListener(event, this.recoverOnGesture, true)
+    }
+    document.addEventListener('visibilitychange', this.recoverOnVisible)
+    window.addEventListener('pageshow', this.recoverOnVisible)
+  }
+
+  private disarmRecovery() {
+    if (!this.recoveryArmed) return
+    this.recoveryArmed = false
+    for (const event of ['touchend', 'pointerup', 'click', 'keydown']) {
+      document.removeEventListener(event, this.recoverOnGesture, true)
+    }
+    document.removeEventListener('visibilitychange', this.recoverOnVisible)
+    window.removeEventListener('pageshow', this.recoverOnVisible)
+  }
+
+  private wakeContext(gesture: boolean) {
     const ctx = this.ctx
-    if (!ctx) return
-    void ctx.resume().catch(() => {})
-    const silent = ctx.createBufferSource()
-    silent.buffer = ctx.createBuffer(1, 1, 22050)
-    silent.connect(ctx.destination)
-    silent.start(0)
+    if (!ctx || ctx.state === 'closed' || this.disposed || this.explicitlyPaused) return
+    if (gesture) {
+      // Where supported, declare this explicit game playback as media rather than a UI alert.
+      // Feature detection keeps older Safari and Android/desktop browsers compatible.
+      try {
+        const nav = navigator as Navigator & { audioSession?: { type: string } }
+        const appleTouch = /iPhone|iPad|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1)
+        if (appleTouch && nav.audioSession) nav.audioSession.type = 'playback'
+      } catch { /* Optional API; do not prevent Web Audio. */ }
+    }
+    try { if (ctx.state !== 'running') void ctx.resume().catch(() => {}) } catch {}
+    if (gesture) {
+      // A tiny silent buffer must be started synchronously in the actual user gesture.
+      // Match the context sample rate and release the node immediately afterward.
+      try {
+        const silent = ctx.createBufferSource()
+        silent.buffer = ctx.createBuffer(1, Math.max(1, Math.ceil(ctx.sampleRate * 0.02)), ctx.sampleRate)
+        silent.connect(ctx.destination)
+        silent.onended = () => silent.disconnect()
+        silent.start()
+      } catch { /* A failed unlock probe must not discard the entire audio engine. */ }
+    }
+  }
+
+  /** Called directly from Connect and Stage Start, before any async transition. */
+  unlock() {
+    if (!this.ctx || this.disposed) return
+    this.explicitlyPaused = false
+    this.armRecovery()
+    this.wakeContext(true)
     this.applyMaster(0.35)
   }
 
@@ -169,11 +229,11 @@ export class StageAudio {
 
   /** Crowd bed: level 0..1, openness 0 (muffled backstage) .. 1 (full arena), pan -1..1. */
   setCrowd(level: number, openness: number, pan: number) {
-    if (!this.ctx || !this.crowdBus || !this.crowdFilter || !this.crowdPan) return
+    if (!this.ctx || !this.crowdBus || !this.crowdFilter) return
     const now = this.ctx.currentTime
     this.crowdBus.gain.setTargetAtTime(level * 0.48, now, 0.25)
     this.crowdFilter.frequency.setTargetAtTime(380 * Math.pow(18000 / 380, openness), now, 0.3)
-    this.crowdPan.pan.setTargetAtTime(Math.max(-0.6, Math.min(0.6, pan)), now, 0.35)
+    this.crowdPan?.pan.setTargetAtTime(Math.max(-0.6, Math.min(0.6, pan)), now, 0.35)
   }
 
   /** Fades a looped file layer in or out; does nothing when the file is unavailable. */
@@ -239,10 +299,13 @@ export class StageAudio {
     g.gain.setValueAtTime(0.0001, t)
     g.gain.exponentialRampToValueAtTime(level, t + duration * 0.45)
     g.gain.exponentialRampToValueAtTime(0.0001, t + duration)
-    const pan = ctx.createStereoPanner()
-    pan.pan.setValueAtTime(-0.5, t)
-    pan.pan.linearRampToValueAtTime(0.5, t + duration)
-    src.connect(band).connect(g).connect(pan).connect(this.effectsBus ?? this.master)
+    const pan = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null
+    src.connect(band).connect(g)
+    if (pan) {
+      pan.pan.setValueAtTime(-0.5, t)
+      pan.pan.linearRampToValueAtTime(0.5, t + duration)
+      g.connect(pan).connect(this.effectsBus ?? this.master)
+    } else g.connect(this.effectsBus ?? this.master)
     src.start(t, Math.random())
     src.stop(t + duration + 0.05)
   }
@@ -470,16 +533,19 @@ export class StageAudio {
   }
 
   suspend() {
+    this.explicitlyPaused = true
     void this.ctx?.suspend().catch(() => {})
   }
 
   resume() {
-    void this.ctx?.resume().catch(() => {})
+    this.explicitlyPaused = false
+    this.wakeContext(true)
   }
 
   dispose(fade = 0.5) {
     if (this.disposed) return
     this.disposed = true
+    this.disarmRecovery()
     this.stopErosionNoise()
     const ctx = this.ctx
     if (!ctx || !this.master) return
